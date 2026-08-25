@@ -140,6 +140,21 @@ curl -X POST http://localhost:8000/policy/add \
 - React dashboard for live bandit posterior visualization and the regret-vs-oracle chart.
 - Swap the discretized-segment bandit for a true contextual bandit (e.g. LinUCB or a neural bandit) to handle continuous features without bucketing.
 
+## 5-minute demo script
+
+Run `python demo.py` to walk through all of this automatically, or narrate it live:
+
+1. **(30s) Frame it.** "This decides which payment method to show, per customer, per moment — and proves the choice actually caused the lift, not just correlated with it."
+2. **(60s) Show the confounding problem first.** Naive observational comparison for EMI vs. card is biased by cart-value eligibility; the doubly-robust corrected estimate isn't. This split is the piece most bandit projects skip.
+3. **(90s) Run `python -m eval.harness` live.** Agent PSR (80.7%) vs. static baseline (71.9%), the +8.8pp uplift, and the convergence point (~3,300 sessions) where regret against the oracle policy flattens.
+4. **(60s) Hit the constraint layer.** Add a plain-English rule ("never show EMI under 500 rupees") via `/policy/add`, then fire a ₹300 checkout and show EMI is structurally excluded from the candidate set — not filtered after the fact.
+5. **(30s) One live `/checkout/route` call** — point at the posterior snapshot in the response, the bandit's actual uncertainty, not a black box.
+6. **(30s) Close.** The bandit and the causal correction are what decide. The LLM only translates policy and explains decisions after the fact — that split is what separates this from a chatbot with a payments API bolted on.
+
+## 100-word summary
+
+Checkout Route Optimizer is an agent that decides, transaction-by-transaction, which payment experience to show a customer — UPI intent vs. collect, card, wallet, or EMI — using a Thompson Sampling bandit layered with doubly-robust causal correction, since payment-method eligibility isn't randomized and naive comparisons are confounded. A hard constraint layer ensures merchant policy (e.g. "never show EMI under ₹500") can never be violated, even if the bandit thinks it'd help. On a 20,000-session synthetic simulator with hidden ground truth, the agent achieves an 8.8-percentage-point payment success rate uplift over static routing, converging to near-oracle performance within ~3,300 sessions, with zero constraint violations.
+
 ## Why this isn't a generic "AI agent" idea
 
 Ask an LLM for an "agentic commerce idea" and it will generate a bandit-based ad-targeting concept or a shopping chatbot. It won't independently propose that payment routing is *confounded* and needs causal correction on top of the bandit — that requires knowing what uplift modeling is and why observational payment data is biased in the first place. This project only makes sense for a company that sits inside the payment/transaction layer, not on top of it: a merchant-facing SaaS tool can suggest a discount, but only a payments company can see whether a routing choice actually *caused* the conversion, in real time, across thousands of merchants.
